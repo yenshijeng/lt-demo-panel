@@ -44,6 +44,7 @@
   function near(e) { return e.scrollHeight - e.scrollTop - e.clientHeight < Math.max(1200, e.clientHeight * 2); }
   function plain(m) {                                         // 正文的中文字，排除事件區塊與思考內容
     var t = '';
+    m = m.querySelector('.message-bubble,.msg-content-wrap') || m;   // 只取正文。手機版外層還有卡名與按鈕文字
     (function walk(n) {
       if (n.nodeType === 3) { t += n.nodeValue; return; }
       if (n.nodeType !== 1 || n.matches('pre,.xx-ev,.thinking-panel,.message-actions,.action-buttons')) return;
@@ -177,7 +178,7 @@
   });
   document.body.appendChild(root);
   window.addEventListener('message', onMsg);
-  window.XXP = { ver: '1.1', dispose: dispose };
+  window.XXP = { ver: '1.2', dispose: dispose };
   loadFrame(); setOpen(true);
   var L = window.luna;
   if (L && L.beforeSend) L.beforeSend(function (t) {

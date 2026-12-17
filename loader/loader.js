@@ -35,13 +35,13 @@
     return [].some.call(document.querySelectorAll('uni-text span'), function (e) { return e.textContent.trim() === '思考中'; });
   }
   function atEnd(m) {                                         // 往上捲看舊訊息時，不收事件也不判斷回溯
-    for (var e = m && m.parentElement; e; e = e.parentElement) {
+    for (var e = m && m.parentElement; e && e !== document.body; e = e.parentElement) {
       var o = getComputedStyle(e).overflowY;
-      if ((o === 'auto' || o === 'scroll' || e === document.scrollingElement) && e.scrollHeight > e.clientHeight + 20)
-        return e.scrollHeight - e.scrollTop - e.clientHeight < Math.max(1200, e.clientHeight * 2);
+      if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 20) return near(e);
     }
-    return true;
+    return near(document.scrollingElement);                   // 手機是整頁捲動，body 的 scrollTop 永遠是 0，不能用
   }
+  function near(e) { return e.scrollHeight - e.scrollTop - e.clientHeight < Math.max(1200, e.clientHeight * 2); }
   function plain(m) {                                         // 正文的中文字，排除事件區塊與思考內容
     var t = '';
     (function walk(n) {
@@ -62,30 +62,32 @@
     return out;
   }
 
-  /* ---------- 對話編號：先找聊天頁元件，手機版改從記憶面板讀 ---------- */
+  /* ---------- 對話編號：rw-chatDetail 切換對話後會停在舊編號，只當最後備援 ---------- */
+  var SRC = ['conversation-notepad-modal', 'user-directive-modal', 'MemoryPanel', 'rw-chatDetail'];
   function convId() {
     try {
-      var main = [], mem = [];
+      var got = {};
       (function walk(v, d) {
         if (!v || typeof v !== 'object' || d > 400) return;
         var c = v.component;
         if (c) {
           var name = c.type && (c.type.name || c.type.__name), p = c.props || {};
-          if (p.conversationId && (name === 'rw-chatDetail' || name === 'MemoryPanel')) {
-            var rid = name === 'rw-chatDetail' ? p.roleId : '', off = false;
-            for (var q = c, k = 0; q && k < 13; q = q.parent, k++) {
+          if (p.conversationId && SRC.indexOf(name) >= 0) {
+            var rid = '', off = false;
+            for (var q = c; q; q = q.parent) {                // 往上找：頁面有沒有停用、屬於哪張卡
               if (q.isDeactivated || q.isUnmounted) off = true;
-              if (!rid && q.attrs && q.attrs.roleId) rid = q.attrs.roleId;
+              if (!rid) rid = (q.props && q.props.roleId) || (q.attrs && q.attrs.roleId) || '';
             }
-            if (!off && (!rid || String(rid) === ROLE)) (name === 'MemoryPanel' ? mem : main).push(String(p.conversationId));
+            if (!off && (!rid || String(rid) === ROLE)) got[name] = String(p.conversationId);
           }
           walk(c.subTree, d + 1);
         }
         if (v.suspense) walk(v.suspense.activeBranch, d + 1);
         if (Array.isArray(v.children)) v.children.forEach(function (x) { walk(x, d + 1); });
       })({ component: document.querySelector('#app').__vue_app__._instance }, 0);
-      return main.pop() || mem.pop() || '';
-    } catch (e) { return ''; }
+      for (var i = 0; i < SRC.length; i++) if (got[SRC[i]]) return got[SRC[i]];
+    } catch (e) {}
+    return '';
   }
 
   /* ---------- 填入與送出 ---------- */
@@ -175,7 +177,7 @@
   });
   document.body.appendChild(root);
   window.addEventListener('message', onMsg);
-  window.XXP = { ver: '1.0', dispose: dispose };
+  window.XXP = { ver: '1.1', dispose: dispose };
   loadFrame(); setOpen(true);
   var L = window.luna;
   if (L && L.beforeSend) L.beforeSend(function (t) {
